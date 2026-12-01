@@ -15,7 +15,7 @@
   
   <!-- Librería ligera para lectura de Códigos de Barras y QR -->
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-  <!-- Alertas SweetAlert2 para manejar errores de permisos -->
+  <!-- Alertas SweetAlert2 -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
   <style>
@@ -136,10 +136,11 @@
     #qr-reader span a { display: none !important; }
     #qr-reader__dashboard_section_csr { display: none !important; }
     #qr-reader__dashboard_section_swaplink { display: none !important; }
+    #qr-reader__scan_region > div { border: none !important; box-shadow: none !important; }
 
     .target-overlay {
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 70%; max-width: 320px; aspect-ratio: 1;
+      width: 82%; max-width: 340px; height: 210px;
       border: 2px solid rgba(255,255,255,0.3); border-radius: 12px;
       pointer-events: none; z-index: 5;
     }
@@ -156,10 +157,10 @@
     .target-laser {
       position: absolute; top: 10%; left: 5%; width: 90%; height: 2px;
       background: #10b981; box-shadow: 0 0 10px #10b981;
-      animation: scanLaser 2.5s infinite linear; opacity: 0.7;
+      animation: scanLaser 2.2s infinite linear; opacity: 0.85;
     }
 
-    @keyframes scanLaser { 0% { top: 5%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 95%; opacity: 0; } }
+    @keyframes scanLaser { 0% { top: 8%; opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } 100% { top: 92%; opacity: 0; } }
 
     .floating-pill {
       position: absolute; top: 30px; left: 50%; transform: translateX(-50%);
@@ -186,7 +187,7 @@
 </head>
 <body>
 
-  <!-- SPLASH SCREEN ORIGINAL RESTAURADO -->
+  <!-- SPLASH SCREEN -->
   <div id="splash-screen">
     <div class="module-glass-loader-wrapper">
       <div class="module-glass-card">
@@ -326,7 +327,6 @@
           }
       }
       
-      // SOLICITUD DE CÁMARA
       if (event.data && event.data.action === 'ACTIVAR_CAMARA_EXTERNA') {
         gasFrameSource = event.source; 
         const tipoPeticion = event.data.tipo || 'barcode';
@@ -372,78 +372,85 @@
     function encenderVideo() {
       const readerContainer = document.getElementById("reader-container");
       readerContainer.innerHTML = '<div id="qr-reader"></div>';
-      
-      html5QrcodeScanner = new Html5Qrcode("qr-reader");
 
-      // OPTIMIZACIÓN DE VELOCIDAD: 
-      // 1. Limitar formatos 1D evita que el procesador gaste tiempo buscando QR.
-      // 2. 30 FPS.
-      const config = { 
-        fps: 30, 
-        disableFlip: false,
-        formatsToSupport: [
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39
-        ]
+      // Formatos 1D estrictos en el constructor + detector nativo de hardware (Android/iOS)
+      const formats = (typeof Html5QrcodeSupportedFormats !== 'undefined') ? [
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.ITF
+      ] : undefined;
+
+      html5QrcodeScanner = new Html5Qrcode("qr-reader", {
+        formatsToSupport: formats,
+        useBarCodeDetectorIfSupported: true,
+        verbose: false
+      });
+
+      // El primer parámetro de start() DEBE tener exactamente 1 clave
+      const cameraFacing = { facingMode: "environment" };
+
+      // Resolución HD y enfoque continuo van dentro de videoConstraints en config
+      const configHD = {
+        fps: 25,
+        qrbox: function(viewfinderWidth, viewfinderHeight) {
+          const w = Math.max(Math.floor(viewfinderWidth * 0.85), 220);
+          const h = Math.max(Math.floor(viewfinderHeight * 0.45), 140);
+          return { width: w, height: h };
+        },
+        videoConstraints: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          advanced: [{ focusMode: "continuous" }]
+        }
       };
 
-      navigator.mediaDevices.getUserMedia({ video: true })
-        .then(function(stream) {
-            stream.getTracks().forEach(track => track.stop());
-            
-            // Forzar resolución HD para que los píxeles de los códigos curvos se vean claros
-            const videoConstraints = {
-                facingMode: "environment",
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-                advanced: [{ focusMode: "continuous" }]
-            };
+      html5QrcodeScanner.start(cameraFacing, configHD, onScanSuccess, onScanFailure)
+        .catch(function(errHD) {
+          console.warn("Reintentando sin videoConstraints avanzados:", errHD);
+          
+          // Segundo intento limpio sin constraints avanzados
+          html5QrcodeScanner.start(cameraFacing, { fps: 20 }, onScanSuccess, onScanFailure)
+            .catch(function(errBasic) {
+              console.warn("Reintentando buscando ID de cámara:", errBasic);
 
-            html5QrcodeScanner.start(videoConstraints, config, onScanSuccess, onScanFailure)
-            .catch(err => {
-                
-                Html5Qrcode.getCameras().then(devices => {
-                    if (devices && devices.length > 0) {
-                        let cameraIdToUse = devices[0].id;
-                        const backCamera = devices.find(device => device.label.toLowerCase().includes("back") || device.label.toLowerCase().includes("trasera"));
-                        
-                        if (backCamera) {
-                            cameraIdToUse = backCamera.id;
-                        } else if (devices.length > 1) {
-                            cameraIdToUse = devices[devices.length - 1].id;
-                        }
-
-                        // Fallback con el ID directo y forzando resolución HD
-                        html5QrcodeScanner.start(
-                            { deviceId: { exact: cameraIdToUse }, width: { ideal: 1280 }, height: { ideal: 720 } }, 
-                            config, onScanSuccess, onScanFailure
-                        )
-                        .catch(errorFinal => {
-                            Swal.fire('Error de Hardware', 'No se pudo iniciar la cámara seleccionada.', 'error');
-                            cerrarCamaraGlobal();
-                        });
-                    } else {
-                        Swal.fire('Error', 'No se detectaron cámaras en tu dispositivo.', 'error');
-                        cerrarCamaraGlobal();
-                    }
-                }).catch(errCam => {
-                    Swal.fire('Error de Permisos', 'No se pudo acceder a la lista de cámaras.', 'error');
+              // Tercer intento por ID físico de cámara
+              Html5Qrcode.getCameras()
+                .then(function(devices) {
+                  if (!devices || devices.length === 0) {
+                    Swal.fire('Sin cámara', 'No se detectaron cámaras disponibles en este dispositivo.', 'error');
                     cerrarCamaraGlobal();
+                    return;
+                  }
+
+                  let cameraIdToUse = devices[0].id;
+                  const backCamera = devices.find(d => d.label && (d.label.toLowerCase().includes("back") || d.label.toLowerCase().includes("trasera")));
+                  if (backCamera) {
+                    cameraIdToUse = backCamera.id;
+                  } else if (devices.length > 1) {
+                    cameraIdToUse = devices[devices.length - 1].id;
+                  }
+
+                  html5QrcodeScanner.start({ deviceId: { exact: cameraIdToUse } }, { fps: 20 }, onScanSuccess, onScanFailure)
+                    .catch(function(errFinal) {
+                      Swal.fire('Error de Cámara', 'No se pudo iniciar la cámara: ' + (errFinal.message || errFinal), 'error');
+                      cerrarCamaraGlobal();
+                    });
+                })
+                .catch(function(errPerm) {
+                  Swal.fire({
+                    icon: 'error',
+                    title: 'Permisos de Cámara',
+                    text: 'Verifica que el navegador tenga permiso de cámara activado (' + (errPerm.message || errPerm) + ').',
+                    confirmButtonColor: '#3b82f6'
+                  });
+                  cerrarCamaraGlobal();
                 });
             });
-        })
-        .catch(function(err) {
-             Swal.fire({
-                icon: 'error',
-                title: 'Permisos Denegados',
-                text: 'Debes permitir el acceso a la cámara en tu navegador para usar el escáner.',
-                confirmButtonColor: 'var(--primary)'
-             });
-             cerrarCamaraGlobal();
         });
     }
 
