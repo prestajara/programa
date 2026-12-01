@@ -326,6 +326,7 @@
           }
       }
       
+      // SOLICITUD DE CÁMARA
       if (event.data && event.data.action === 'ACTIVAR_CAMARA_EXTERNA') {
         gasFrameSource = event.source; 
         const tipoPeticion = event.data.tipo || 'barcode';
@@ -374,24 +375,36 @@
       
       html5QrcodeScanner = new Html5Qrcode("qr-reader");
 
+      // OPTIMIZACIÓN DE VELOCIDAD: 
+      // 1. Limitar formatos 1D evita que el procesador gaste tiempo buscando QR.
+      // 2. 30 FPS.
       const config = { 
         fps: 30, 
         disableFlip: false,
-        aspectRatio: 1.777 
+        formatsToSupport: [
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39
+        ]
       };
 
       navigator.mediaDevices.getUserMedia({ video: true })
         .then(function(stream) {
             stream.getTracks().forEach(track => track.stop());
             
+            // Forzar resolución HD para que los píxeles de los códigos curvos se vean claros
             const videoConstraints = {
                 facingMode: "environment",
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
                 advanced: [{ focusMode: "continuous" }]
             };
 
             html5QrcodeScanner.start(videoConstraints, config, onScanSuccess, onScanFailure)
             .catch(err => {
-                console.warn("Fallo con advanced constraints, intentando configuración básica...");
                 
                 Html5Qrcode.getCameras().then(devices => {
                     if (devices && devices.length > 0) {
@@ -404,7 +417,11 @@
                             cameraIdToUse = devices[devices.length - 1].id;
                         }
 
-                        html5QrcodeScanner.start(cameraIdToUse, config, onScanSuccess, onScanFailure)
+                        // Fallback con el ID directo y forzando resolución HD
+                        html5QrcodeScanner.start(
+                            { deviceId: { exact: cameraIdToUse }, width: { ideal: 1280 }, height: { ideal: 720 } }, 
+                            config, onScanSuccess, onScanFailure
+                        )
                         .catch(errorFinal => {
                             Swal.fire('Error de Hardware', 'No se pudo iniciar la cámara seleccionada.', 'error');
                             cerrarCamaraGlobal();
