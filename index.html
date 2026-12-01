@@ -306,7 +306,7 @@
     let html5QrcodeScanner = null;
     let modoActual = null; 
     let scanProcesado = false; 
-    let gasFrameSource = null; // <-- AQUÍ GUARDAMOS EL REMITENTE EXACTO
+    let gasFrameSource = null; 
     const modalEscaner = document.getElementById('scannerModal');
 
     window.addEventListener('message', function(event) {
@@ -328,9 +328,7 @@
       
       // SOLICITUD DE CÁMARA
       if (event.data && event.data.action === 'ACTIVAR_CAMARA_EXTERNA') {
-        // Atrapamos la fuente del iframe interno para enviarle la respuesta directo
         gasFrameSource = event.source; 
-        
         const tipoPeticion = event.data.tipo || 'barcode';
         iniciarCamaraNativa(tipoPeticion);
       }
@@ -378,17 +376,22 @@
       html5QrcodeScanner = new Html5Qrcode("qr-reader");
 
       const config = { 
-        fps: 10, 
-        qrbox: { width: 250, height: 250 },
-        aspectRatio: 1.0, 
+        fps: 30, 
+        qrbox: { width: 300, height: 180 },
+        aspectRatio: 1.777,
         disableFlip: false
       };
 
-      html5QrcodeScanner.start({ facingMode: "environment" }, config, onScanSuccess, onScanFailure)
+      const cameraConstraints = { 
+        facingMode: "environment",
+        focusMode: "continuous"
+      };
+
+      html5QrcodeScanner.start(cameraConstraints, config, onScanSuccess, onScanFailure)
       .catch(err => {
-        html5QrcodeScanner.start({ facingMode: "user" }, config, onScanSuccess, onScanFailure)
+        html5QrcodeScanner.start({ facingMode: "environment" }, { fps: 15, qrbox: 250 }, onScanSuccess, onScanFailure)
         .catch(errorFinal => {
-          alert("No se pudo acceder a la cámara.");
+          alert("No se pudo acceder a la cámara trasera.");
           cerrarCamaraGlobal();
         });
       });
@@ -405,9 +408,7 @@
       cerrarCamaraGlobal();
     }
 
-    function onScanFailure(error) {
-      // Ignorar errores continuos de frame sin código
-    }
+    function onScanFailure(error) {}
 
     function tomarFotoManual() {
       if (modoActual !== 'foto' || !html5QrcodeScanner) return;
@@ -425,16 +426,13 @@
     }
 
     function enviarResultadoAAppsScript(payloadData) {
-      // Pequeño timeout de seguridad
       setTimeout(() => {
           if (gasFrameSource) {
-            // EFECTO BOOMERANG: Directo a la sala interna de Apps Script
             gasFrameSource.postMessage({
               action: 'RESULTADO_CAMARA_EXTERNA',
               payload: payloadData
             }, '*');
           } else {
-            // Respaldo
             appFrame.contentWindow.postMessage({
               action: 'RESULTADO_CAMARA_EXTERNA',
               payload: payloadData
