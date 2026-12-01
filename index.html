@@ -186,7 +186,7 @@
 </head>
 <body>
 
-  <!-- SPLASH SCREEN -->
+  <!-- SPLASH SCREEN ORIGINAL RESTAURADO -->
   <div id="splash-screen">
     <div class="module-glass-loader-wrapper">
       <div class="module-glass-card">
@@ -326,7 +326,6 @@
           }
       }
       
-      // SOLICITUD DE CÁMARA
       if (event.data && event.data.action === 'ACTIVAR_CAMARA_EXTERNA') {
         gasFrameSource = event.source; 
         const tipoPeticion = event.data.tipo || 'barcode';
@@ -369,7 +368,6 @@
       }
     }
 
-    // NUEVA VERSIÓN QUE FUERZA LOS PERMISOS PRIMERO
     function encenderVideo() {
       const readerContainer = document.getElementById("reader-container");
       readerContainer.innerHTML = '<div id="qr-reader"></div>';
@@ -377,23 +375,24 @@
       html5QrcodeScanner = new Html5Qrcode("qr-reader");
 
       const config = { 
-        fps: 15, 
-        qrbox: { width: 250, height: 250 }, 
-        disableFlip: false
+        fps: 30, 
+        disableFlip: false,
+        aspectRatio: 1.777 
       };
 
-      // 1. Pedir permisos EXPLÍCITAMENTE antes de iniciar el escáner
       navigator.mediaDevices.getUserMedia({ video: true })
         .then(function(stream) {
-            // El usuario dio permiso. Detenemos este stream temporal.
             stream.getTracks().forEach(track => track.stop());
             
-            // 2. Ahora sí, iniciar la librería. Intentamos primero con la cámara trasera.
-            html5QrcodeScanner.start({ facingMode: "environment" }, config, onScanSuccess, onScanFailure)
+            const videoConstraints = {
+                facingMode: "environment",
+                advanced: [{ focusMode: "continuous" }]
+            };
+
+            html5QrcodeScanner.start(videoConstraints, config, onScanSuccess, onScanFailure)
             .catch(err => {
-                console.warn("Fallo inicial con environment, intentando enumerar cámaras...", err);
+                console.warn("Fallo con advanced constraints, intentando configuración básica...");
                 
-                // 3. Fallback: Enumerar cámaras y elegir una
                 Html5Qrcode.getCameras().then(devices => {
                     if (devices && devices.length > 0) {
                         let cameraIdToUse = devices[0].id;
@@ -407,7 +406,7 @@
 
                         html5QrcodeScanner.start(cameraIdToUse, config, onScanSuccess, onScanFailure)
                         .catch(errorFinal => {
-                            Swal.fire('Error de Hardware', 'No se pudo iniciar la cámara seleccionada. Detalle: ' + errorFinal, 'error');
+                            Swal.fire('Error de Hardware', 'No se pudo iniciar la cámara seleccionada.', 'error');
                             cerrarCamaraGlobal();
                         });
                     } else {
@@ -415,18 +414,17 @@
                         cerrarCamaraGlobal();
                     }
                 }).catch(errCam => {
-                    Swal.fire('Error de Permisos', 'No se pudo acceder a la lista de cámaras. Verifica la configuración de tu navegador.', 'error');
+                    Swal.fire('Error de Permisos', 'No se pudo acceder a la lista de cámaras.', 'error');
                     cerrarCamaraGlobal();
                 });
             });
         })
         .catch(function(err) {
-             // Si getUserMedia falla desde el principio (ej. permisos denegados)
              Swal.fire({
                 icon: 'error',
                 title: 'Permisos Denegados',
                 text: 'Debes permitir el acceso a la cámara en tu navegador para usar el escáner.',
-                confirmButtonColor: '#3b82f6'
+                confirmButtonColor: 'var(--primary)'
              });
              cerrarCamaraGlobal();
         });
