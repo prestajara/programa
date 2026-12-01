@@ -3,323 +3,366 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>PrestaJara</title>
+  <title>PrestaJara - POS & Lending</title>
   
-  <!-- CONEXIÓN PWA -->
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#1e3a8a" id="metaThemeColor">
-  <!-- LOGO PARA iPHONE (Y GENERAL) -->
   <link rel="apple-touch-icon" href="/programa/logo.png">
-  <!-- ESTA ES LA LÍNEA NUEVA PARA EL FAVICON -->
   <link rel="icon" type="image/png" href="/programa/logo.png">
   
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Librería ligera para lectura de Códigos de Barras y QR -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
   <style>
-    /* VARIABLES GLOBALES BASE (Tema Claro por Defecto) */
     :root {
-      --primary: #3b82f6; 
-      --topbar-bg: #ffffff; 
-      --border-color: #e2e8f0; 
-      --chip-border: #cbd5e1; 
+      --primary: #439859; /* Verde Jara */
       --bg-color: #f1f5f9; 
       --text-main: #1e293b;
     }
 
-    /* MODO OSCURO GLOBAL */
     html.dark-mode, body.dark-mode {
       --bg-color: #121212 !important; 
       --text-main: #f8fafc !important;
-      --topbar-bg: #1e293b !important;
-      --border-color: #334155 !important;
     }
     
     html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: var(--bg-color); font-family: 'Poppins', sans-serif; transition: background-color 0.3s ease;
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; 
+      background-color: var(--bg-color); font-family: 'Poppins', sans-serif;
     }
     
     iframe {
       position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: none; z-index: 1;
     }
 
-    /* ESTILOS DEL SPLASH SCREEN (GLASSMORPHISM) */
-    /* Ajuste para móviles: usar min-height en lugar de height fijo para evitar recortes */
-    #splash-screen {
-      position: fixed; top: 0; left: 0; width: 100vw; min-height: 100vh; min-height: -webkit-fill-available; background-color: var(--bg-color); z-index: 9999; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s ease, visibility 0.5s ease; flex-direction: column;
+    /* ========================================================
+       MODAL INMERSIVO DE CÁMARA NATIVA (Sobre el iframe)
+       ======================================================== */
+    .scanner-overlay-modal {
+      position: fixed; inset: 0; width: 100vw; height: 100dvh;
+      background: #0f172a; /* Fondo muy oscuro para contraste */
+      z-index: 9999; display: flex; flex-direction: column;
+      opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s ease;
     }
-    #splash-screen.hidden {
-      opacity: 0; visibility: hidden;
-    }
-
-    /* Ajuste para dar espacio al botón inferior */
-    .module-glass-loader-wrapper { display: flex; align-items: center; justify-content: center; width: 100%; flex: 1; padding: 20px; padding-bottom: 80px; }
     
-    .module-glass-card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 38px 46px; border-radius: 26px; background: rgba(255, 255, 255, 0.78); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--border-color); box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(255, 255, 255, 0.6) inset; max-width: 380px; width: 100%; text-align: center; overflow: hidden; transition: background 0.3s ease, border-color 0.3s ease; }
-    
-    html.dark-mode .module-glass-card, body.dark-mode .module-glass-card {
-      background: rgba(30, 41, 59, 0.85);
-      border-color: rgba(255, 255, 255, 0.1);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    .scanner-overlay-modal.show {
+      opacity: 1; visibility: visible;
     }
 
-    .module-glass-core { position: relative; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
-    .module-orbit-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--primary); border-right-color: var(--primary); animation: spin 1.15s cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite; opacity: 0.9; }
-    .module-orbit-ring-outer { position: absolute; inset: -8px; border-radius: 50%; border: 2px dashed var(--chip-border); border-bottom-color: var(--primary); animation: spinReverse 3.2s linear infinite; opacity: 0.55; }
-    
-    .module-logo-circle { width: 72px; height: 72px; border-radius: 50%; background: var(--topbar-bg); display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08); border: 1px solid var(--border-color); animation: logoBreath 2s ease-in-out infinite; overflow: hidden; padding: 10px; z-index: 2; transition: background 0.3s ease; }
-    .module-logo-circle img { width: 100%; height: 100%; object-fit: contain; }
-    
-    .module-glass-title { font-size: 1.2rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px; letter-spacing: 0.2px; line-height: 1.3; transition: opacity 0.3s ease, color 0.3s ease; }
-    .module-glass-subtitle { font-size: 0.8rem; font-weight: 500; color: #64748b; display: inline-flex; align-items: center; gap: 3px; margin-bottom: 18px; transition: opacity 0.3s ease; }
-    html.dark-mode .module-glass-subtitle, body.dark-mode .module-glass-subtitle { color: #94a3b8; }
-    
-    .module-shimmer-track { width: 100%; max-width: 180px; height: 4px; background: rgba(0,0,0,0.05); border-radius: 10px; overflow: hidden; position: relative; border: 1px solid var(--border-color); }
-    html.dark-mode .module-shimmer-track, body.dark-mode .module-shimmer-track { background: rgba(255,255,255,0.05); }
-    .module-shimmer-bar { position: absolute; top: 0; left: -50%; width: 55%; height: 100%; background: var(--primary); border-radius: 10px; animation: shimmerSlide 1.3s ease-in-out infinite; }
-    .dot-pulse span { animation: dotBlink 1.4s infinite both; display: inline-block; font-weight: 700; }
-    .dot-pulse span:nth-child(2) { animation-delay: 0.2s; }
-    .dot-pulse span:nth-child(3) { animation-delay: 0.4s; }
-
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-    @keyframes spinReverse { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
-    @keyframes logoBreath { 0%, 100% { transform: scale(0.96); } 50% { transform: scale(1.04); } }
-    @keyframes shimmerSlide { 0% { left: -55%; } 100% { left: 105%; } }
-    @keyframes dotBlink { 0%, 80%, 100% { opacity: 0.2; } 40% { opacity: 1; } }
-
-    /* ESTILOS CORREGIDOS PARA EL BOTÓN DE RESCATE (SPLASH SCREEN) */
-    .splash-rescue-btn {
-      position: absolute; 
-      /* Subimos el botón y usamos safe-area-inset para evitar que las barras móviles lo tapen */
-      bottom: calc(40px + env(safe-area-inset-bottom)); 
-      left: 50%; 
-      transform: translateX(-50%);
-      padding: 12px 24px; 
-      background: rgba(0,0,0,0.65); 
-      color: white;
-      border: 1px solid rgba(255,255,255,0.3); 
-      border-radius: 50px; /* Bordes más redondeados tipo pastilla */
-      font-size: 0.9rem; 
-      font-weight: 500;
-      cursor: pointer; 
-      transition: all 0.3s;
-      display: none; 
-      opacity: 0; 
-      align-items: center; 
-      gap: 10px; 
-      font-family: 'Poppins', sans-serif;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
-      z-index: 10000;
-      white-space: nowrap;
+    .scanner-top-bar {
+      height: 60px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between;
+      background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(10px); color: white;
+      border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;
     }
-    html.dark-mode .splash-rescue-btn, body.dark-mode .splash-rescue-btn { 
-      background: rgba(255,255,255,0.15); 
-      border-color: rgba(255,255,255,0.4); 
-      color: #f8fafc;
+    .scanner-top-bar .title { font-weight: 600; font-size: 1.1rem; }
+    
+    .btn-icon-top {
+      background: none; border: none; color: white; font-size: 1.4rem; cursor: pointer; padding: 5px;
+      transition: color 0.2s;
     }
-    .splash-rescue-btn.show { display: flex; animation: fadeInRescue 0.5s forwards; }
-    .splash-rescue-btn:hover { background: rgba(0,0,0,0.85); border-color: rgba(255,255,255,0.6); transform: translateX(-50%) translateY(-2px); }
-    @keyframes fadeInRescue { from { opacity: 0; bottom: calc(20px + env(safe-area-inset-bottom)); } to { opacity: 1; bottom: calc(40px + env(safe-area-inset-bottom)); } }
+    .btn-icon-top:hover { color: var(--primary); }
+
+    /* Contenedor central del escáner */
+    .scanner-stage-body {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: relative; overflow: hidden; background: #000;
+    }
+
+    /* Marco del lector de HTML5-QRCode */
+    #reader-container {
+      width: 100%; max-width: 500px; height: 100%; display: flex; align-items: center; justify-content: center;
+    }
+    
+    #qr-reader {
+      width: 100%; border: none !important; box-shadow: none !important; background: #000;
+    }
+    /* Estilos forzados para limpiar la UI de html5-qrcode */
+    #qr-reader img { display: none !important; }
+    #qr-reader span a { display: none !important; }
+    #qr-reader__dashboard_section_csr { display: none !important; }
+    #qr-reader__dashboard_section_swaplink { display: none !important; }
+
+    /* Recuadro verde decorativo superpuesto (Para simular el escáner de la app) */
+    .target-overlay {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 70%; max-width: 320px; aspect-ratio: 1;
+      border: 2px solid rgba(255,255,255,0.3); border-radius: 12px;
+      pointer-events: none; z-index: 5;
+    }
+    .target-overlay::before, .target-overlay::after,
+    .target-overlay-inner::before, .target-overlay-inner::after {
+      content: ''; position: absolute; width: 30px; height: 30px; border-color: #10b981; border-style: solid;
+    }
+    .target-overlay::before { top: -2px; left: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 12px; }
+    .target-overlay::after { top: -2px; right: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 12px; }
+    .target-overlay-inner { position: absolute; inset: 0; }
+    .target-overlay-inner::before { bottom: -2px; left: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; }
+    .target-overlay-inner::after { bottom: -2px; right: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
+
+    .target-laser {
+      position: absolute; top: 10%; left: 5%; width: 90%; height: 2px;
+      background: #10b981; box-shadow: 0 0 10px #10b981;
+      animation: scanLaser 2.5s infinite linear; opacity: 0.7;
+    }
+
+    @keyframes scanLaser {
+      0% { top: 5%; opacity: 0; }
+      10% { opacity: 1; }
+      90% { opacity: 1; }
+      100% { top: 95%; opacity: 0; }
+    }
+
+    /* Mensaje flotante tipo píldora (Ej. "Recuerda que todo lo que escanees...") */
+    .floating-pill {
+      position: absolute; top: 30px; left: 50%; transform: translateX(-50%);
+      background: rgba(0, 0, 0, 0.65); backdrop-filter: blur(5px);
+      color: white; padding: 12px 20px; border-radius: 12px;
+      font-size: 0.85rem; font-weight: 500; text-align: center; line-height: 1.4;
+      width: 85%; max-width: 320px; z-index: 10;
+    }
+
+    /* Controles inferiores (Botón de captura manual o cancelar) */
+    .scanner-footer {
+      position: absolute; bottom: 0; left: 0; right: 0; padding: 25px 20px 40px;
+      background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 100%);
+      display: flex; justify-content: center; align-items: center; gap: 15px; z-index: 10;
+    }
+
+    .btn-capture {
+      width: 70px; height: 70px; border-radius: 50%;
+      background: rgba(255,255,255,0.2); border: 4px solid white;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform 0.2s;
+    }
+    .btn-capture:hover { transform: scale(1.05); background: rgba(255,255,255,0.4); }
+    .btn-capture-inner { width: 50px; height: 50px; border-radius: 50%; background: white; }
+
+    /* Ocultar elementos según el modo (barcode vs foto) */
+    .mode-barcode .btn-capture { display: none; }
+    .mode-photo .target-overlay { display: none; }
   </style>
 </head>
 <body>
 
-  <!-- SPLASH SCREEN -->
-  <div id="splash-screen">
-    <div class="module-glass-loader-wrapper">
-      <div class="module-glass-card">
-        <div class="module-glass-core">
-          <div class="module-orbit-ring-outer"></div>
-          <div class="module-orbit-ring"></div>
-          <div class="module-logo-circle">
-            <img src="/programa/logo.png" alt="Logo">
-          </div>
-        </div>
-        
-        <div class="module-glass-title" id="splashTitle">Iniciando PrestaJara...</div>
-        <div class="module-glass-subtitle">
-          <span id="splashSubtitle">Estableciendo conexión segura</span>
-          <span class="dot-pulse"><span>.</span><span>.</span><span>.</span></span>
-        </div>
-        
-        <div class="module-shimmer-track">
-          <div class="module-shimmer-bar"></div>
-        </div>
-      </div>
-    </div>
-    
-    <!-- Botón de rescate reposicionado -->
-    <button id="splashRescueBtn" class="splash-rescue-btn" onclick="forceAppReload()">
-      <svg style="width:18px;height:18px" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2A10 10 0 1 0 22 12A10 10 0 0 0 12 2M18 11H13L14.81 9.19A3.94 3.94 0 0 0 12 8A4 4 0 1 0 15.86 13H17.91A6 6 0 1 1 12 6A5.91 5.91 0 0 1 16.22 7.78L18 6Z" /></svg>
-      La carga demora. Clic para recargar.
-    </button>
-  </div>
-
+  <!-- Tu Sistema Apps Script embebido -->
   <iframe id="app-frame" allowfullscreen="true"></iframe>
 
-  <script>
-    // 0. VERIFICAR TEMA GUARDADO
-    const savedTheme = localStorage.getItem('userTema');
-    if (savedTheme === 'dark') {
-      document.body.classList.add('dark-mode');
-      document.getElementById('metaThemeColor').setAttribute("content", "#121212");
-    }
-
-    // 1. CARGA DEL IFRAME (Preparado para URL Limpia)
-    var scriptUrl = "https://script.google.com/macros/s/AKfycbz-Ec_X3pHw5Lo6Y7kTKwEWgaRfdGOvNa3KmKB9W5HWvnthQeb9rzyAYWqhMnESbnJ3/exec";
+  <!-- MODAL DE CÁMARA NATIVA (CONTROLADO POR GITHUB) -->
+  <div id="scannerModal" class="scanner-overlay-modal">
     
-    // Si hay parámetros residuales, limpiamos la barra de direcciones de inmediato
+    <div class="scanner-top-bar">
+      <button class="btn-icon-top" onclick="cerrarCamaraGlobal()" title="Regresar">
+        <i class="fas fa-arrow-left"></i>
+      </button>
+      <div id="scannerHeaderTitle" class="title">Escanea un artículo</div>
+      <button class="btn-icon-top" style="opacity: 0; cursor: default;">
+        <i class="fas fa-question-circle"></i>
+      </button>
+    </div>
+
+    <div class="scanner-stage-body">
+      
+      <div class="floating-pill" id="scannerMessage">
+        Centra el código de barras en el recuadro para leerlo automáticamente.
+      </div>
+
+      <!-- Contenedor donde HTML5-QRCode inyectará el video -->
+      <div id="reader-container">
+        <div id="qr-reader"></div>
+      </div>
+
+      <!-- Diseño del recuadro de escaneo (Solo visible en modo Barcode) -->
+      <div class="target-overlay" id="targetOverlay">
+        <div class="target-overlay-inner"></div>
+        <div class="target-laser"></div>
+      </div>
+
+      <div class="scanner-footer">
+        <!-- Botón para modo "Tomar Foto" -->
+        <div id="btnCapturePhoto" class="btn-capture" onclick="tomarFotoManual()" style="display: none;">
+          <div class="btn-capture-inner"></div>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  <script>
+    // ========================================================
+    // CONFIGURACIÓN INICIAL DEL IFRAME
+    // ========================================================
+    // ¡REEMPLAZA ESTA URL CON TU WEB APP DE PRODUCCIÓN!
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxQukYRzCAG_ReUDIkeqPSgz5t-X76mS2tOZqDXU1yu7UyJGSqk03x2Jm6Z8fnHQ5uj/exec"; 
+    
     if (window.location.search && (window.location.search.includes('rol=') || window.location.search.includes('reload='))) {
         window.history.replaceState({}, document.title, window.location.pathname);
     }
     
-    var appFrame = document.getElementById('app-frame');
-    appFrame.src = scriptUrl + "?v=" + new Date().getTime();
+    const appFrame = document.getElementById('app-frame');
+    appFrame.src = APPS_SCRIPT_URL + "?v=" + new Date().getTime();
 
-    // 2. REGISTRO DEL SERVICE WORKER (PWA)
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')
-          .then(reg => console.log('SW registrado', reg))
-          .catch(err => console.log('Error SW', err));
+    // ========================================================
+    // ESTADO DEL ESCÁNER Y VARIABLES
+    // ========================================================
+    let html5QrcodeScanner = null;
+    let modoActual = null; // 'barcode' o 'foto'
+    const modalEscaner = document.getElementById('scannerModal');
+
+    // ========================================================
+    // ESCUCHADOR DEL PUENTE (APPS SCRIPT -> GITHUB)
+    // ========================================================
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.action === 'ACTIVAR_CAMARA_EXTERNA') {
+        const tipoPeticion = event.data.tipo || 'barcode'; // Por defecto código de barras
+        iniciarCamaraNativa(tipoPeticion);
+      }
+    });
+
+    // ========================================================
+    // LÓGICA DE INICIO DE LA CÁMARA
+    // ========================================================
+    function iniciarCamaraNativa(tipo) {
+      modoActual = tipo;
+      
+      // Ajuste de interfaz según lo que pida Apps Script
+      if (tipo === 'barcode') {
+        modalEscaner.classList.add('mode-barcode');
+        modalEscaner.classList.remove('mode-photo');
+        document.getElementById('scannerHeaderTitle').innerText = "Escanea un artículo";
+        document.getElementById('scannerMessage').innerText = "Recuerda que todo lo que escanees debes tenerlo contigo al momento de pagar.";
+        document.getElementById('btnCapturePhoto').style.display = 'none';
+        document.getElementById('targetOverlay').style.display = 'block';
+      } else {
+        modalEscaner.classList.remove('mode-barcode');
+        modalEscaner.classList.add('mode-photo');
+        document.getElementById('scannerHeaderTitle').innerText = "Captura de Foto";
+        document.getElementById('scannerMessage').innerText = "Encuadra bien el objetivo y presiona el botón blanco inferior para capturar.";
+        document.getElementById('btnCapturePhoto').style.display = 'flex';
+        document.getElementById('targetOverlay').style.display = 'none';
+      }
+
+      modalEscaner.classList.add('show');
+      
+      // Detener cualquier instancia anterior si se quedó colgada
+      if (html5QrcodeScanner) {
+        html5QrcodeScanner.stop().catch(ignore => {}).finally(() => { html5QrcodeScanner.clear(); encenderVideo(); });
+      } else {
+        encenderVideo();
+      }
+    }
+
+    function encenderVideo() {
+      // Usamos el ID del div definido en el HTML
+      html5QrcodeScanner = new Html5Qrcode("qr-reader");
+
+      // Configuramos para que busque la cámara trasera del celular idealmente
+      const config = { 
+        fps: 10, 
+        qrbox: { width: 250, height: 250 },
+        aspectRatio: 1.0, 
+        disableFlip: false
+      };
+
+      // Iniciar la cámara (facingMode: "environment" busca la cámara trasera)
+      html5QrcodeScanner.start(
+        { facingMode: "environment" }, 
+        config, 
+        onScanSuccess, 
+        onScanFailure
+      ).catch(err => {
+        // Fallback si la trasera no está disponible, intentar con cualquiera
+        console.warn("Fallo cámara trasera, intentando cualquier cámara...", err);
+        html5QrcodeScanner.start(
+          { facingMode: "user" }, 
+          config, 
+          onScanSuccess, 
+          onScanFailure
+        ).catch(errorFinal => {
+          alert("Error al acceder a la cámara. Verifica los permisos de tu navegador.");
+          cerrarCamaraGlobal();
+        });
       });
     }
 
-    // 3. CAPTURA DE INSTALACIÓN
-    let deferredPrompt;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      appFrame.contentWindow.postMessage({ type: 'PWA_AVAILABLE' }, '*');
-    });
+    // ========================================================
+    // LÓGICA DE CAPTURA (BARCODE)
+    // ========================================================
+    function onScanSuccess(decodedText, decodedResult) {
+      if (modoActual !== 'barcode') return; // Ignorar si el modo es foto
 
-    // 4. LÓGICA DE MENSAJES ROTATIVOS
-    const splashMessages = [
-      { title: "Iniciando PrestaJara...", sub: "Estableciendo conexión segura" },
-      { title: "Autenticando sesión...", sub: "Verificando credenciales de acceso" },
-      { title: "Sincronizando base...", sub: "Descargando información general" },
-      { title: "Construyendo entorno...", sub: "Cargando permisos y accesos" },
-      { title: "Preparando interfaz...", sub: "Aplicando tu diseño personalizado" },
-      { title: "Optimizando sistema...", sub: "Acelerando el motor de renderizado" },
-      { title: "Validando seguridad...", sub: "Comprobando encriptación de datos" }
-    ];
-    let msgIndex = 0;
-    let msgInterval;
-
-    function startSplashMessages() {
-      const titleEl = document.getElementById('splashTitle');
-      const subEl = document.getElementById('splashSubtitle');
-      msgIndex = 0;
-      if (titleEl) titleEl.innerText = splashMessages[msgIndex].title;
-      if (subEl) subEl.innerText = splashMessages[msgIndex].sub;
-      
-      clearInterval(msgInterval);
-      msgInterval = setInterval(() => {
-        msgIndex = (msgIndex + 1) % splashMessages.length;
-        if (titleEl && subEl) {
-          titleEl.innerText = splashMessages[msgIndex].title;
-          subEl.innerText = splashMessages[msgIndex].sub;
-        }
-      }, 2000);
-    }
-
-    function stopSplashMessages() {
-      clearInterval(msgInterval);
-    }
-
-    // 5. TIMERS DE RESCATE Y AUTO-OCULTADO (LA SOLUCIÓN AL INICIO LENTO)
-    let rescueTimer;
-    let hideTimer;
-    let fallbackHideTimer; // Nuevo timer de emergencia
-
-    function startTimers() {
-      clearTimeout(rescueTimer);
-      clearTimeout(hideTimer);
-      clearTimeout(fallbackHideTimer);
-      
-      const rescueBtn = document.getElementById('splashRescueBtn');
-      if(rescueBtn) rescueBtn.classList.remove('show');
-      
-      // El botón de rescate aparece a los 12 segundos (antes era 18)
-      rescueTimer = setTimeout(() => {
-          if (rescueBtn) rescueBtn.classList.add('show');
-      }, 12000);
-      
-      // NUEVA SOLUCIÓN: Si en 4.5 segundos Apps Script no nos dijo que lo escondiéramos (por retraso en la PWA),
-      // lo escondemos a la fuerza para que el usuario pueda ver el panel.
-      fallbackHideTimer = setTimeout(() => {
-          document.getElementById('splash-screen').classList.add('hidden');
-          stopSplashMessages();
-      }, 4500);
-
-      // Cierre definitivo de seguridad extrema a los 30 segundos
-      hideTimer = setTimeout(() => {
-          document.getElementById('splash-screen').classList.add('hidden');
-          stopSplashMessages();
-      }, 30000);
-    }
-
-    window.forceAppReload = function() {
-        window.location.href = window.location.pathname + '?reload=' + new Date().getTime();
-    };
-
-    startSplashMessages();
-    startTimers();
-
-    // 6. ESCUCHAR MENSAJES DESDE APPS SCRIPT
-    window.addEventListener('message', function(event) {
-      
-      // Ocultar el Splash Screen
-      if (event.data === 'HIDE_SPLASH_SCREEN') {
-        document.getElementById('splash-screen').classList.add('hidden');
-        clearTimeout(rescueTimer);
-        clearTimeout(hideTimer);
-        clearTimeout(fallbackHideTimer);
-        stopSplashMessages();
-        const rescueBtn = document.getElementById('splashRescueBtn');
-        if(rescueBtn) rescueBtn.classList.remove('show');
-      }
-      
-      // Mostrar Splash Screen
-      if (event.data === 'SHOW_SPLASH_SCREEN') {
-        document.getElementById('splash-screen').classList.remove('hidden');
-        startSplashMessages();
-        startTimers(); // Esto reinicia el contador de 4.5 segundos
+      // Pausamos el escáner apenas detecta para evitar múltiples lecturas
+      if (html5QrcodeScanner) {
+        html5QrcodeScanner.pause(true); 
       }
 
-      if (event.data && event.data.type === 'SYNC_THEME') {
-          if (event.data.tema === 'dark') {
-              document.body.classList.add('dark-mode');
-              document.getElementById('metaThemeColor').setAttribute("content", "#121212");
-              localStorage.setItem('userTema', 'dark');
-          } else {
-              document.body.classList.remove('dark-mode');
-              document.getElementById('metaThemeColor').setAttribute("content", "#1e3a8a");
-              localStorage.setItem('userTema', 'light');
-          }
+      // Enviar resultado de vuelta a Apps Script (iframe)
+      enviarResultadoAAppsScript(decodedText);
+      
+      // Cerrar la interfaz visual después de medio segundo para que se vea fluido
+      setTimeout(() => {
+        cerrarCamaraGlobal();
+      }, 500);
+    }
+
+    function onScanFailure(error) {
+      // Este log se dispara muchas veces por segundo cuando no encuentra un código. 
+      // Es normal, lo ignoramos silenciosamente para no saturar la consola.
+    }
+
+    // ========================================================
+    // LÓGICA DE CAPTURA MANUAL (FOTO BASE64)
+    // ========================================================
+    function tomarFotoManual() {
+      if (modoActual !== 'foto' || !html5QrcodeScanner) return;
+
+      // Html5Qrcode inyecta un <video> dentro del div "qr-reader"
+      const videoElement = document.querySelector('#qr-reader video');
+      if (!videoElement) {
+        alert("No se encontró la fuente de video.");
+        return;
       }
 
-      if (event.data === 'TRIGGER_INSTALL' && deferredPrompt) {
-        deferredPrompt.prompt();
-        deferredPrompt.userChoice.then((choiceResult) => {
-          if (choiceResult.outcome === 'accepted') {
-             appFrame.contentWindow.postMessage({ type: 'PWA_INSTALLED' }, '*');
-          }
-          deferredPrompt = null;
+      // Crear un canvas para dibujar el frame actual del video
+      const canvas = document.createElement('canvas');
+      canvas.width = videoElement.videoWidth;
+      canvas.height = videoElement.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height);
+      
+      // Obtener el Base64 comprimido
+      const base64Imagen = canvas.toDataURL('image/jpeg', 0.80);
+
+      // Enviar de vuelta al iframe
+      enviarResultadoAAppsScript(base64Imagen);
+
+      cerrarCamaraGlobal();
+    }
+
+    // ========================================================
+    // FUNCIONES DE APOYO
+    // ========================================================
+    function enviarResultadoAAppsScript(payloadData) {
+      // Enviamos el mensaje al iframe hijo
+      appFrame.contentWindow.postMessage({
+        action: 'RESULTADO_CAMARA_EXTERNA',
+        payload: payloadData
+      }, '*');
+    }
+
+    function cerrarCamaraGlobal() {
+      modalEscaner.classList.remove('show');
+      
+      if (html5QrcodeScanner) {
+        // Detenemos la cámara para ahorrar batería
+        html5QrcodeScanner.stop().then(ignore => {
+          html5QrcodeScanner.clear();
+        }).catch(err => {
+          console.error("No se pudo detener la cámara con gracia.", err);
         });
       }
-
-      if (event.data === 'REQUEST_SESSION_DATA') {
-          const sessionData = localStorage.getItem('userData');
-          if (sessionData) {
-              appFrame.contentWindow.postMessage({ type: 'DELIVER_SESSION_DATA', payload: sessionData }, '*');
-          } else {
-              appFrame.contentWindow.postMessage({ type: 'NO_SESSION_FOUND' }, '*');
-          }
-      }
-
-      if (event.data === 'CLEAR_SESSION_DATA') {
-          localStorage.removeItem('userData');
-          sessionStorage.removeItem('userData');
-      }
-    });
+    }
   </script>
 </body>
 </html>
