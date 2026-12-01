@@ -382,18 +382,38 @@
         disableFlip: false
       };
 
-      const cameraConstraints = { 
-        facingMode: "environment",
-        focusMode: "continuous"
-      };
+      // 1. Intentamos pedir la cámara trasera estándar, SIN constraints avanzados como focusMode
+      html5QrcodeScanner.start({ facingMode: "environment" }, config, onScanSuccess, onScanFailure)
+      .catch(errEnv => {
+        
+        // 2. Si falla "environment", listamos las cámaras y forzamos la trasera (o la última si no dice "back")
+        Html5Qrcode.getCameras().then(devices => {
+            if (devices && devices.length > 0) {
+                let cameraIdToUse = devices[0].id; // Fallback a la primera
+                
+                // Buscar si alguna cámara tiene la palabra "back" (trasera)
+                const backCamera = devices.find(device => device.label.toLowerCase().includes("back"));
+                if (backCamera) {
+                    cameraIdToUse = backCamera.id;
+                } else if (devices.length > 1) {
+                    // Si no dice "back" pero hay más de una, casi siempre la trasera es la última de la lista
+                    cameraIdToUse = devices[devices.length - 1].id;
+                }
 
-      html5QrcodeScanner.start(cameraConstraints, config, onScanSuccess, onScanFailure)
-      .catch(err => {
-        html5QrcodeScanner.start({ facingMode: "environment" }, { fps: 15, qrbox: 250 }, onScanSuccess, onScanFailure)
-        .catch(errorFinal => {
-          alert("No se pudo acceder a la cámara trasera.");
-          cerrarCamaraGlobal();
+                html5QrcodeScanner.start(cameraIdToUse, config, onScanSuccess, onScanFailure)
+                .catch(errorFinal => {
+                  alert("No se pudo iniciar la cámara seleccionada.");
+                  cerrarCamaraGlobal();
+                });
+            } else {
+                alert("No se detectaron cámaras en este dispositivo.");
+                cerrarCamaraGlobal();
+            }
+        }).catch(err => {
+            alert("No se pudo acceder a las cámaras. Verifica los permisos del navegador.");
+            cerrarCamaraGlobal();
         });
+        
       });
     }
 
