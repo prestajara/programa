@@ -34,6 +34,15 @@
       --topbar-bg: #1e293b !important;
       --border-color: #334155 !important;
     }
+
+    /* MODO NEGRO PURO OLED */
+    html.dark-mode.oled-mode, body.dark-mode.oled-mode {
+      --bg-color: #000000 !important;
+      --text-main: #f8fafc !important;
+      --topbar-bg: #080808 !important;
+      --border-color: #222222 !important;
+      --chip-border: #262626 !important;
+    }
     
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; 
@@ -58,6 +67,10 @@
     
     html.dark-mode .module-glass-card, body.dark-mode .module-glass-card {
       background: rgba(30, 41, 59, 0.85); border-color: rgba(255, 255, 255, 0.1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    }
+
+    html.dark-mode.oled-mode .module-glass-card, body.dark-mode.oled-mode .module-glass-card {
+      background: #080808; border-color: #222222; box-shadow: none;
     }
 
     .module-glass-core { position: relative; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; margin-bottom: 24px; }
@@ -90,6 +103,7 @@
       font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.3s; display: none; opacity: 0; align-items: center; gap: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 10000; white-space: nowrap;
     }
     html.dark-mode .splash-rescue-btn, body.dark-mode .splash-rescue-btn { background: rgba(255,255,255,0.15); border-color: rgba(255,255,255,0.4); color: #f8fafc; }
+    html.dark-mode.oled-mode .splash-rescue-btn, body.dark-mode.oled-mode .splash-rescue-btn { background: #111111; border-color: #333333; color: #f8fafc; }
     .splash-rescue-btn.show { display: flex; animation: fadeInRescue 0.5s forwards; }
     .splash-rescue-btn:hover { background: rgba(0,0,0,0.85); border-color: rgba(255,255,255,0.6); transform: translateX(-50%) translateY(-2px); }
     @keyframes fadeInRescue { from { opacity: 0; bottom: calc(20px + env(safe-area-inset-bottom)); } to { opacity: 1; bottom: calc(40px + env(safe-area-inset-bottom)); } }
@@ -247,15 +261,37 @@
 
   <script>
     // ========================================================
-    // CONFIGURACIÓN INICIAL Y SPLASH SCREEN
+    // CONFIGURACIÓN INICIAL, TEMAS (CLARO / OSCURO / OLED) Y SPLASH SCREEN
     // ========================================================
-    const savedTheme = localStorage.getItem('userTema');
-    if (savedTheme === 'dark') {
-      document.body.classList.add('dark-mode');
-      document.getElementById('metaThemeColor').setAttribute("content", "#121212");
+    function applyHostTheme(tema, primaryHex) {
+      const mode = String(tema || 'light').trim().toLowerCase();
+      const meta = document.getElementById('metaThemeColor');
+      const isDark = (mode === 'dark' || mode === 'oled');
+      const isOled = (mode === 'oled');
+
+      document.documentElement.classList.toggle('dark-mode', isDark);
+      document.body.classList.toggle('dark-mode', isDark);
+      document.documentElement.classList.toggle('oled-mode', isOled);
+      document.body.classList.toggle('oled-mode', isOled);
+
+      if (primaryHex && /^#[0-9A-Fa-f]{6}$/.test(primaryHex)) {
+        document.documentElement.style.setProperty('--primary', primaryHex);
+      }
+
+      if (meta) {
+        if (isOled) {
+          meta.setAttribute("content", "#000000");
+        } else if (isDark) {
+          meta.setAttribute("content", "#121212");
+        } else {
+          meta.setAttribute("content", (primaryHex && /^#[0-9A-Fa-f]{6}$/.test(primaryHex)) ? primaryHex : "#1e3a8a");
+        }
+      }
     }
 
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxQukYRzCAG_ReUDIkeqPSgz5t-X76mS2tOZqDXU1yu7UyJGSqk03x2Jm6Z8fnHQ5uj/exec"; 
+    applyHostTheme(localStorage.getItem('userTema') || 'light', localStorage.getItem('brandPrimaryHex') || '');
+
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhUSGwivzQoR78XEZueQMFEycY0AcK8fx8sO_d7h_ibUAmNtvbsCIU7zOVHCboD9db/exec"; 
     
     if (window.location.search && (window.location.search.includes('rol=') || window.location.search.includes('reload='))) {
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -288,7 +324,7 @@
     function startTimers() {
       clearTimeout(rescueTimer); clearTimeout(hideTimer); clearTimeout(fallbackHideTimer);
       const rescueBtn = document.getElementById('splashRescueBtn');
-      if(rescueBtn) rescueBtn.classList.remove('show');
+      if (rescueBtn) rescueBtn.classList.remove('show');
       rescueTimer = setTimeout(() => { if (rescueBtn) rescueBtn.classList.add('show'); }, 12000);
       fallbackHideTimer = setTimeout(() => {
           document.getElementById('splash-screen').classList.add('hidden'); clearInterval(msgInterval);
@@ -314,17 +350,21 @@
       if (event.data === 'HIDE_SPLASH_SCREEN') {
         document.getElementById('splash-screen').classList.add('hidden');
         clearTimeout(rescueTimer); clearTimeout(hideTimer); clearTimeout(fallbackHideTimer); clearInterval(msgInterval);
-        const rescueBtn = document.getElementById('splashRescueBtn'); if(rescueBtn) rescueBtn.classList.remove('show');
+        const rescueBtn = document.getElementById('splashRescueBtn'); if (rescueBtn) rescueBtn.classList.remove('show');
       }
       if (event.data === 'SHOW_SPLASH_SCREEN') {
         document.getElementById('splash-screen').classList.remove('hidden'); startSplashMessages(); startTimers();
       }
       if (event.data && event.data.type === 'SYNC_THEME') {
-          if (event.data.tema === 'dark') {
-              document.body.classList.add('dark-mode'); document.getElementById('metaThemeColor').setAttribute("content", "#121212");
-          } else {
-              document.body.classList.remove('dark-mode'); document.getElementById('metaThemeColor').setAttribute("content", "#1e3a8a");
+        const nextMode = String(event.data.tema || 'light').trim().toLowerCase();
+        const nextPrimary = event.data.primary || localStorage.getItem('brandPrimaryHex') || '';
+        try {
+          localStorage.setItem('userTema', nextMode);
+          if (nextPrimary && /^#[0-9A-Fa-f]{6}$/.test(nextPrimary)) {
+            localStorage.setItem('brandPrimaryHex', nextPrimary);
           }
+        } catch (e) {}
+        applyHostTheme(nextMode, nextPrimary);
       }
       
       if (event.data && event.data.action === 'ACTIVAR_CAMARA_EXTERNA') {
@@ -373,7 +413,6 @@
       const readerContainer = document.getElementById("reader-container");
       readerContainer.innerHTML = '<div id="qr-reader"></div>';
 
-      // Formatos 1D estrictos en el constructor + detector nativo de hardware (Android/iOS)
       const formats = (typeof Html5QrcodeSupportedFormats !== 'undefined') ? [
         Html5QrcodeSupportedFormats.EAN_13,
         Html5QrcodeSupportedFormats.EAN_8,
@@ -390,10 +429,8 @@
         verbose: false
       });
 
-      // El primer parámetro de start() DEBE tener exactamente 1 clave
       const cameraFacing = { facingMode: "environment" };
 
-      // Resolución HD y enfoque continuo van dentro de videoConstraints en config
       const configHD = {
         fps: 25,
         qrbox: function(viewfinderWidth, viewfinderHeight) {
@@ -413,12 +450,10 @@
         .catch(function(errHD) {
           console.warn("Reintentando sin videoConstraints avanzados:", errHD);
           
-          // Segundo intento limpio sin constraints avanzados
           html5QrcodeScanner.start(cameraFacing, { fps: 20 }, onScanSuccess, onScanFailure)
             .catch(function(errBasic) {
               console.warn("Reintentando buscando ID de cámara:", errBasic);
 
-              // Tercer intento por ID físico de cámara
               Html5Qrcode.getCameras()
                 .then(function(devices) {
                   if (!devices || devices.length === 0) {
