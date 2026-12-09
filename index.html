@@ -291,7 +291,7 @@
 
     applyHostTheme(localStorage.getItem('userTema') || 'light', localStorage.getItem('brandPrimaryHex') || '');
 
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwhUSGwivzQoR78XEZueQMFEycY0AcK8fx8sO_d7h_ibUAmNtvbsCIU7zOVHCboD9db/exec"; 
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxZkqRZTn4rt7nnIsGyjRAYUZULj2DdcSVn63OJV62PgQrEjdfa77WREtMBZQSVPhAe/exec"; 
     
     if (window.location.search && (window.location.search.includes('rol=') || window.location.search.includes('reload='))) {
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -328,7 +328,7 @@
       rescueTimer = setTimeout(() => { if (rescueBtn) rescueBtn.classList.add('show'); }, 12000);
       fallbackHideTimer = setTimeout(() => {
           document.getElementById('splash-screen').classList.add('hidden'); clearInterval(msgInterval);
-      }, 4500);
+      }, 12000);
       hideTimer = setTimeout(() => {
           document.getElementById('splash-screen').classList.add('hidden'); clearInterval(msgInterval);
       }, 30000);
