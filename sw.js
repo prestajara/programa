@@ -1,4 +1,4 @@
-const CACHE_NAME = 'prestajara-pwa-v6'; 
+const CACHE_NAME = 'prestajara-pwa-v7'; 
 const urlsToCache = [
   '/programa/index.html',
   '/programa/manifest.json',
